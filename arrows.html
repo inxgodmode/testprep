@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Arrows Test</title>
+
+<style>
+body {
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #f2f2f2;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.container {
+    background: #e9e9e9;
+    width: 700px;
+    padding: 30px;
+    border-radius: 16px;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    color: #aaa; /* faint like real test */
+    font-size: 14px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 30px;
+    margin: 40px 0;
+    opacity: 1;
+    transition: opacity 0.1s ease;
+}
+
+.fade {
+    opacity: 0;
+}
+
+.cell {
+    font-size: 42px;
+    text-align: center;
+}
+
+.center {
+    border: 2px dashed #aaa;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+.buttons {
+    display: flex;
+    justify-content: space-between;
+}
+
+.key {
+    width: 70px;
+    height: 70px;
+    background: #dcdcdc;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+}
+
+.hidden {
+    display: none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <div>TEST PREP | Arrows</div>
+        <div id="round">1 / 80</div>
+    </div>
+
+    <div id="game">
+        <div class="grid" id="grid"></div>
+
+        <div class="buttons">
+            <div class="key">Q</div>
+            <div class="key">P</div>
+        </div>
+    </div>
+
+    <div id="result" class="hidden"></div>
+
+</div>
+
+<script>
+const grid = document.getElementById("grid");
+const roundEl = document.getElementById("round");
+const resultBox = document.getElementById("result");
+const gameBox = document.getElementById("game");
+
+let round = 1;
+let totalRounds = 80;
+let currentDirection = "";
+let startTime = 0;
+let timeoutId = null;
+
+let baseSpeed = 1200;
+let data = [];
+
+function randDir() {
+    return Math.random() > 0.5 ? "left" : "right";
+}
+
+function getSymbol(type, dir) {
+    return type === "arrow"
+        ? (dir === "left" ? "←" : "→")
+        : (dir === "left" ? "◀" : "▶");
+}
+
+function generate() {
+    grid.innerHTML = "";
+
+    let symbolType = Math.random() < 0.8 ? "arrow" : "triangle";
+    currentDirection = randDir();
+
+    let conflictChance = Math.min(0.4 + round * 0.01, 0.85);
+    let isIncongruent = Math.random() < conflictChance;
+
+    for (let i = 0; i < 15; i++) {
+        let div = document.createElement("div");
+        div.classList.add("cell");
+
+        let dir;
+
+        if (i === 7) {
+            dir = currentDirection;
+            div.classList.add("center");
+        } else {
+            dir = isIncongruent
+                ? (currentDirection === "left" ? "right" : "left")
+                : currentDirection;
+        }
+
+        div.textContent = getSymbol(symbolType, dir);
+        grid.appendChild(div);
+    }
+
+    startTime = performance.now();
+
+    let timeLimit = Math.max(350, baseSpeed - round * 12);
+    timeLimit += Math.random() * 150;
+
+    timeoutId = setTimeout(() => {
+        record(null, timeLimit, true);
+        next();
+    }, timeLimit);
+}
+
+function record(answer, rt, timeout=false) {
+    data.push({
+        correct: answer === currentDirection,
+        reactionTime: rt,
+        timeout
+    });
+}
+
+function handle(key) {
+    let answer = key === "q" ? "left" : key === "p" ? "right" : null;
+    if (!answer) return;
+
+    clearTimeout(timeoutId);
+
+    let rt = performance.now() - startTime;
+
+    record(answer, rt, false);
+    next();
+}
+
+function next() {
+    grid.classList.add("fade"); // fade out
+
+    setTimeout(() => {
+        round++;
+
+        if (round > totalRounds) {
+            endGame();
+            return;
+        }
+
+        roundEl.textContent = `${round} / ${totalRounds}`;
+
+        generate();
+
+        grid.classList.remove("fade"); // fade in
+
+    }, 120); // short blank gap like real test
+}
+
+function endGame() {
+    gameBox.classList.add("hidden");
+    resultBox.classList.remove("hidden");
+
+    let correct = data.filter(d => d.correct).length;
+    let valid = data.filter(d => !d.timeout);
+
+    let avgRT = valid.length
+        ? Math.round(valid.reduce((a,b)=>a+b.reactionTime,0) / valid.length)
+        : 0;
+
+    let accuracy = Math.round((correct / totalRounds) * 100);
+    let timeouts = data.filter(d => d.timeout).length;
+
+    resultBox.innerHTML = `
+        <h2>Assessment Complete</h2>
+        Accuracy: ${accuracy}% <br><br>
+        Avg Reaction Time: ${avgRT} ms <br><br>
+        Missed (Timeouts): ${timeouts} <br><br>
+        Correct: ${correct} / ${totalRounds}
+    `;
+}
+
+document.addEventListener("keydown", (e) => {
+    handle(e.key.toLowerCase());
+});
+
+// start
+generate();
+</script>
+
+</body>
+</html>
